@@ -5,6 +5,7 @@ import { renderTaskSettings } from "./settingsTabs/tasks";
 import { renderCalendarSettings } from "./settingsTabs/calendar";
 import { renderFocusClockSettings } from "./settingsTabs/focusClock";
 import { renderLanguageSettings } from "./settingsTabs/language";
+import { renderStudySettings } from "./settingsTabs/study";
 import { renderAppearanceSettings } from "./settingsTabs/appearance";
 import { renderModuleSettings } from "./settingsTabs/modules";
 import { ModuleId } from "./types";
@@ -28,6 +29,7 @@ const MODULE_LABELS: Record<ModuleId, { cn: string; en: string }> = {
   activity: { cn: "笔记活动热力图", en: "Note activity heatmap" },
   habits: { cn: "习惯追踪", en: "Habit tracker" },
   language: { cn: "语言学习", en: "Language learning" },
+  courses: { cn: "课程进度", en: "Course progress" },
   focus: { cn: "专注计时器", en: "Focus timer" },
   projects: { cn: "项目概览", en: "Projects board" },
   taskboard: { cn: "任务统计", en: "Taskboard" },
@@ -35,6 +37,7 @@ const MODULE_LABELS: Record<ModuleId, { cn: string; en: string }> = {
   recent: { cn: "最近编辑", en: "Recently edited" },
   stats: { cn: "库统计", en: "Vault stats" },
   charts: { cn: "字数趋势 / 标签占比", en: "Word trend / tag ratio" },
+  travel: { cn: "旅行与足迹地图", en: "Travel & map" },
 };
 
 export class DashboardSettingTab extends PluginSettingTab {
@@ -56,6 +59,7 @@ export class DashboardSettingTab extends PluginSettingTab {
     renderCalendarSettings(this, containerEl, cn);
     renderFocusClockSettings(this, containerEl, cn);
     renderLanguageSettings(this, containerEl, cn);
+    renderStudySettings(this, containerEl, cn);
     renderAppearanceSettings(this, containerEl, cn);
     renderModuleSettings(this, containerEl, cn);
   }

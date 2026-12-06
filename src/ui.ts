@@ -16,7 +16,7 @@ export interface Ctx {
   onCleanup: (fn: () => void) => void;
   /** Switches the dashboard to one of its in-plugin pages (set by the view). */
   navigate?: (
-    page: "projects" | "tasks" | "deadlines" | "habits" | "language" | "focus" | "links"
+    page: "projects" | "tasks" | "deadlines" | "habits" | "language" | "focus" | "links" | "travel"
   ) => void;
   /** The plugin's focus engine, for "focus on this" buttons and time chips. */
   focus: {

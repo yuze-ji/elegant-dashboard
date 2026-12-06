@@ -18,6 +18,7 @@ import { renderTodayOverview } from "./components/today";
 import { renderAgenda } from "./components/agenda";
 import { renderHomeHeader } from "./components/home";
 import { renderLinks, renderLinksPage } from "./components/links";
+import { renderTravel, renderTravelPage } from "./components/travel";
 import { renderCustomPanels } from "./components/custom";
 import { renderFocusTimer } from "./components/focusTimer";
 import { renderProjects } from "./components/projects";
@@ -25,6 +26,7 @@ import { renderGantt } from "./components/gantt";
 import { renderTaskboard } from "./components/taskboard";
 import { renderTaskDetails } from "./components/taskDetails";
 import { renderRecent } from "./components/recent";
+import { renderCourses } from "./components/courses";
 import { renderStats } from "./components/stats";
 import { renderTrends } from "./components/trends";
 import { renderFocusHistory } from "./components/focusHistory";
@@ -39,7 +41,8 @@ type Page =
   | "habits"
   | "language"
   | "focus"
-  | "links";
+  | "links"
+  | "travel";
 
 export class DashboardView extends ItemView {
   private cleanups: Array<() => void> = [];
@@ -68,6 +71,30 @@ export class DashboardView extends ItemView {
     this.registerEvent(this.app.vault.on("modify", () => this.scheduleRefresh()));
     this.registerEvent(this.app.vault.on("create", () => this.scheduleRefresh()));
     this.registerEvent(this.app.vault.on("delete", () => this.scheduleRefresh()));
+    // Moving a note between course folders, and checklist counts (read from
+    // the metadata cache, which can land after `modify`) both change Courses.
+    this.registerEvent(this.app.vault.on("rename", () => this.scheduleRefresh()));
+    this.registerEvent(this.app.metadataCache.on("changed", () => this.scheduleRefresh()));
+    // Click ripple: a ring that expands from the pointer and fades out.
+    // Lives on <body> so dashboard re-renders don't cut the animation short.
+    this.registerDomEvent(
+      this.containerEl,
+      "pointerdown",
+      (e: PointerEvent) => {
+        // A water drop: a quick splash at the centre, then three
+        // staggered rings that slow down, thin out and fade as they spread.
+        const r = document.body.createSpan({ cls: "ed-click-ripple" });
+        r.style.left = `${e.clientX}px`;
+        r.style.top = `${e.clientY}px`;
+        r.createSpan({ cls: "ed-ripple-splash" });
+        for (let i = 0; i < 3; i++) {
+          const ring = r.createSpan({ cls: "ed-ripple-ring" });
+          ring.style.animationDelay = `${i * 0.16}s`;
+        }
+        window.setTimeout(() => r.remove(), 1600);
+      },
+      { passive: true }
+    );
     await this.render();
   }
 
@@ -179,6 +206,8 @@ export class DashboardView extends ItemView {
       guard("focusHistory", () => renderFocusHistory(grid, ctx, this.plugin.focus));
     } else if (this.page === "links") {
       guard("links", () => renderLinksPage(grid, ctx));
+    } else if (this.page === "travel") {
+      guard("travel", () => renderTravelPage(grid, ctx));
     } else {
       // Each renderer takes its own parent now instead of being bound to
       // `grid` directly, so the loop below can hand it either `grid` (a
@@ -193,6 +222,7 @@ export class DashboardView extends ItemView {
         activity: (p) => renderActivity(p, ctx, activity),
         habits: (p) => renderHabits(p, ctx),
         language: (p) => renderLanguage(p, ctx),
+        courses: (p) => renderCourses(p, ctx),
         focus: (p) => renderFocusTimer(p, ctx, this.plugin.focus),
         // The overview is a report: editing lives on the Projects / Tasks pages.
         projects: (p) => renderProjects(p, ctx, projects, { readOnly: true }),
@@ -202,6 +232,7 @@ export class DashboardView extends ItemView {
           renderRecent(p, ctx, this.plugin.data.getRecentFiles(settings.recentLimit)),
         stats: (p) => renderStats(p, ctx, vaultStats),
         charts: (p) => renderTrends(p, ctx, vaultStats, months),
+        travel: (p) => renderTravel(p, ctx),
       };
 
       // Where the module rows land: the page itself, or — on the home
@@ -384,6 +415,7 @@ export class DashboardView extends ItemView {
     mkPage("language", `🌍 ${t.language}`);
     mkPage("focus", `⏱️ ${t.focus}`);
     mkPage("links", `🔗 ${t.homeLinks}`);
+    mkPage("travel", `✈️ ${t.travel}`);
 
     const right = nav.createDiv({ cls: "ed-nav-right" });
 

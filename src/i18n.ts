@@ -261,9 +261,38 @@ export interface Strings {
   homeNewDeadline: string;
   homeStartFocus: string;
   homeTools: string;
+  travel: string;
+  travelEmpty: string;
+  travelMap: string;
+  travelPlacesOpen: string;
+  travelPlacesTitle: (country: string) => string;
+  travelPlacesEmpty: string;
+  travelPlaceName: string;
+  travelPlaceDate: string;
+  travelPlaceDeleted: string;
+  travelByCount: string;
+  travelByArea: string;
+  travelAreaValue: (litMillionKm2: number, totalMillionKm2: number) => string;
+  travelLit: (n: number, total: number) => string;
+  travelLitShort: (n: number) => string;
+  travelIn: (days: number) => string;
+  travelToday: string;
+  travelOngoing: (day: number, total: number) => string;
+  travelPast: string;
+  travelNoUpcoming: string;
+  travelTrips: string;
+  travelAddDest: string;
+  travelAddCountry: string;
+  travelCountryUnknown: string;
+  travelMapHint: string;
+  travelVisited: string;
+  travelPlanned: string;
+  travelNoVisited: string;
+  travelDeleted: string;
+  travelDelete: string;
+  travelLitAdd: string;
   homeLinks: string;
   linksEmpty: string;
-  homeWebLinks: string;
   homeRefreshed: string;
   linksAddLabel: string;
   linksAddUrl: string;
@@ -585,9 +614,38 @@ export const I18N: Record<Lang, Strings> = {
     homeNewDeadline: "新建日程",
     homeStartFocus: "开始专注",
     homeTools: "快捷操作",
+    travel: "旅行",
+    travelEmpty: "还没有旅行计划，到「旅行」页添加",
+    travelMap: "足迹地图",
+    travelPlacesOpen: "点击查看/添加去过的地方",
+    travelPlacesTitle: (c) => `在${c}去过的地方`,
+    travelPlacesEmpty: "还没有记录，在下面添加城市或景点",
+    travelPlaceName: "城市或景点，多个用顿号/逗号隔开",
+    travelPlaceDate: "时间（可选）",
+    travelPlaceDeleted: "已删除地点",
+    travelByCount: "国家数量",
+    travelByArea: "国土面积",
+    travelAreaValue: (a, b) => `${a} / ${b} 百万 km²`,
+    travelLit: (n, total) => `已点亮 ${n} / ${total} 个国家和地区`,
+    travelLitShort: (n) => `已点亮 ${n} 个国家和地区`,
+    travelIn: (d) => `还有 ${d} 天`,
+    travelToday: "今天出发",
+    travelOngoing: (day, total) => `旅途中 · 第 ${day}/${total} 天`,
+    travelPast: "已结束",
+    travelNoUpcoming: "暂无即将出发的旅行",
+    travelTrips: "行程",
+    travelAddDest: "目的地，如 巴黎",
+    travelAddCountry: "国家（可选）",
+    travelCountryUnknown: "地图上找不到这个国家",
+    travelMapHint: "点击地图上的国家即可点亮或熄灭；行程里的国家会以浅色标出，出发后自动点亮",
+    travelVisited: "去过",
+    travelPlanned: "计划中",
+    travelNoVisited: "还没有点亮任何国家",
+    travelDeleted: "已删除行程",
+    travelDelete: "删除",
+    travelLitAdd: "输入国家名点亮…",
     homeLinks: "常用站点",
     linksEmpty: "还没有站点，到设置 → 外观 → 常用站点 里添加",
-    homeWebLinks: "网页链接",
     homeRefreshed: "已刷新",
     linksAddLabel: "名称（可选，开头放表情可自定义图标）",
     linksAddUrl: "https://… 或 obsidian://… 或库内笔记路径",
@@ -910,9 +968,38 @@ export const I18N: Record<Lang, Strings> = {
     homeNewDeadline: "New deadline",
     homeStartFocus: "Start focus",
     homeTools: "Quick actions",
+    travel: "Travel",
+    travelEmpty: "No trips yet — add one on the Travel page",
+    travelMap: "Travel map",
+    travelPlacesOpen: "Click to see / add places visited",
+    travelPlacesTitle: (c) => `Places visited in ${c}`,
+    travelPlacesEmpty: "Nothing yet — add a city or sight below",
+    travelPlaceName: "City or sight; separate several with commas",
+    travelPlaceDate: "When (optional)",
+    travelPlaceDeleted: "Place deleted",
+    travelByCount: "Countries",
+    travelByArea: "Land area",
+    travelAreaValue: (a, b) => `${a} / ${b} M km²`,
+    travelLit: (n, total) => `${n} of ${total} countries & regions lit`,
+    travelLitShort: (n) => `${n} countries & regions lit`,
+    travelIn: (d) => `in ${d} day${d === 1 ? "" : "s"}`,
+    travelToday: "Leaving today",
+    travelOngoing: (day, total) => `On the road · day ${day}/${total}`,
+    travelPast: "Done",
+    travelNoUpcoming: "No upcoming trips",
+    travelTrips: "Trips",
+    travelAddDest: "Destination, e.g. Paris",
+    travelAddCountry: "Country (optional)",
+    travelCountryUnknown: "That country isn't on the map",
+    travelMapHint: "Click a country to light it up or turn it off. Countries of planned trips are shaded lightly and light up once the trip starts.",
+    travelVisited: "Visited",
+    travelPlanned: "Planned",
+    travelNoVisited: "No countries lit yet",
+    travelDeleted: "Trip deleted",
+    travelDelete: "Delete",
+    travelLitAdd: "Type a country to light it…",
     homeLinks: "Sites",
     linksEmpty: "No sites yet — add some under Settings → Appearance → Sites",
-    homeWebLinks: "Web links",
     homeRefreshed: "Refreshed",
     linksAddLabel: "Label (optional; start with an emoji to pick the mark)",
     linksAddUrl: "https://…, obsidian://…, or a vault note path",

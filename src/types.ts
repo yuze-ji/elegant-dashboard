@@ -10,13 +10,15 @@ export type ModuleId =
   | "activity"
   | "habits"
   | "language"
+  | "courses"
   | "focus"
   | "projects"
   | "taskboard"
   | "taskDetails"
   | "recent"
   | "stats"
-  | "charts";
+  | "charts"
+  | "travel";
 
 export const MODULE_ORDER: ModuleId[] = [
   "clock",
@@ -28,6 +30,7 @@ export const MODULE_ORDER: ModuleId[] = [
   "activity",
   "habits",
   "language",
+  "courses",
   "focus",
   "projects",
   "taskboard",
@@ -35,6 +38,7 @@ export const MODULE_ORDER: ModuleId[] = [
   "recent",
   "stats",
   "charts",
+  "travel",
 ];
 
 /**
@@ -68,6 +72,26 @@ export const COMPACT_MODULES: ModuleId[] = [
  * squeezed underneath, full-width, mostly empty at the sides.
  */
 export const SIDEBAR_MODULES: ModuleId[] = ["recent", "stats"];
+
+/** A trip on the Travel page (see components/travel.ts). */
+export interface TravelTrip {
+  id: string;
+  destination: string;
+  /** World-map country id (see worldmap.ts), or "" if not picked. */
+  country: string;
+  /** YYYY-MM-DD */
+  start: string;
+  /** YYYY-MM-DD; same as start for a day trip. */
+  end: string;
+}
+
+/** A place visited inside a lit country: a city, a sight, a hike … */
+export interface TravelPlace {
+  id: string;
+  name: string;
+  /** YYYY-MM, or "" if not given. */
+  date: string;
+}
 
 /** A bookmark on the home page: http(s)://, obsidian://, or a vault note path. */
 export interface HomeLink {
@@ -147,6 +171,7 @@ export const BENTO_LAYOUT: Array<[ModuleId, number]> = [
   // Fifth row: the vocabulary card is a late addition and keeps the four
   // rows above exactly as documented rather than squeezing one of them.
   ["language", 3],
+  ["travel", 6],
 ];
 
 /** How the focus timer draws its remaining time. */
@@ -277,6 +302,11 @@ export interface DashboardSettings {
   homeAvatar: string;
   /** The Sites module's bookmarks (see components/links.ts). */
   homeLinks: HomeLink[];
+  /** Travel module: trips, and the countries lit on the map. */
+  travelTrips: TravelTrip[];
+  travelVisited: string[];
+  /** Places visited, per country id. */
+  travelPlaces: Record<string, TravelPlace[]>;
   /** User-defined panels (see components/custom.ts). */
   customPanels: CustomPanel[];
   /** Clock module: 24-hour vs 12-hour display. */
@@ -330,6 +360,18 @@ export interface DashboardSettings {
   /** Starting a review / drill in the Language module starts a pomodoro on
    *  the habit linked to that language (if the timer is idle). */
   languageAutoFocus: boolean;
+  /** Vault folder whose direct subfolders are courses (see courses.ts). */
+  coursesRoot: string;
+  /** A course / chapter untouched this many days is flagged as cooling. */
+  courseColdDays: number;
+  /** Where weekly study reports are written (see report.ts). */
+  weeklyReportFolder: string;
+  /** Write last week's report automatically on the first start of a week. */
+  weeklyReportAuto: boolean;
+  /** Count time spent with course notes open (see reading.ts). */
+  readingTrackEnabled: boolean;
+  /** date (YYYY-MM-DD) -> note path -> seconds read. */
+  readingLog: Record<string, Record<string, number>>;
   /** Vault folder those notes live in. */
   vocabNotesFolder: string;
   /** Kana / hangul drill record, keyed "<script>:<char>" (see scripts.ts). */
@@ -395,6 +437,9 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   homeMotto: "",
   homeAvatar: "🌿",
   homeLinks: [],
+  travelTrips: [],
+  travelVisited: [],
+  travelPlaces: {},
   customPanels: [],
   clock24h: true,
   clockSeconds: true,
@@ -422,6 +467,12 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   vocabLog: {},
   vocabNotesEnabled: true,
   languageAutoFocus: true,
+  coursesRoot: "Courses",
+  courseColdDays: 14,
+  weeklyReportFolder: "学习周报",
+  weeklyReportAuto: true,
+  readingTrackEnabled: true,
+  readingLog: {},
   vocabNotesFolder: "Note/词汇表",
   scriptLog: {},
   taskTargetToday: 5,
@@ -450,6 +501,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
     activity: true,
     habits: true,
     language: true,
+    courses: true,
     focus: true,
     projects: true,
     taskboard: true,
@@ -457,6 +509,7 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
     recent: true,
     stats: true,
     charts: true,
+    travel: true,
   },
   focusLog: {},
   focusTargets: {},

@@ -6,15 +6,13 @@ management, vault statistics and charts — in one view.
 No Dataview dependency, no CDN. All charts are drawn on a canvas, so the plugin
 works offline.
 
-![Elegant Dashboard](docs/screenshot.jpg)
 
-*Overview page with the bundled Monet background and liquid-glass panels.*
 
 ## Features
 
 ### Pages
 
-The dashboard has eight in-plugin pages — nothing opens a markdown tab.
+The dashboard has nine in-plugin pages — nothing opens a markdown tab.
 
 | Page | Contents |
 | --- | --- |
@@ -25,6 +23,7 @@ The dashboard has eight in-plugin pages — nothing opens a markdown tab.
 | **Habits** | Every habit with a full scrollable year heatmap instead of the 14-day strip; only today's cell is clickable. |
 | **Language** | Vocabulary flashcards. A review session of every word due today (space to flip, 1/2 or ←/→ to answer, a miss comes round again before the session ends), the full word list with search and a per-language filter, and a stats card: words learning vs mastered, the per-box distribution, the most-missed words. Under those, kana and hangul reference charts — hiragana and katakana (gojūon, dakuten, yōon, each cell showing the romaji and its twin in the other script) and the Korean alphabet (consonants, double consonants, vowels, compound vowels) — with a drill: all characters, the weak ones, or a single tapped cell; every answer updates that character's tally and tints its cell green / amber / red. |
 | **Focus** | Timer plus the focus-time trend line. |
+| **Travel** | A "light up the map" footprint and your trips. A world map (Natural Earth projection, centred on 150°E with Asia in the middle) where a click lights a country up or turns it off; wheel / pinch to zoom, drag to pan. States too small to draw at this scale (Singapore, Malta, Monaco …) are clickable dots. Two progress bars — by number of countries and by land area (computed on the sphere from the outlines, so approximate). Below the map, the lit countries A–Z by English name, grouped under their first letter; click one to record the places you went there (cities, sights, optional month). A trip list with countdowns; a trip's country shows as *planned* until it starts, then lights up for good. Map data is bundled, so it works offline. |
 | **Web links** | Your bookmarks as big icon tiles (marks picked by host, or the emoji a label starts with), added and deleted right there. The same list feeds the optional Sites card on Overview and the home page's *Web links* quick action. |
 
 ### Modules
@@ -54,6 +53,9 @@ The dashboard has eight in-plugin pages — nothing opens a markdown tab.
   page is a few of these; nothing about them is baked in. Edited in
   *Settings → Custom panels*. The home page's *Web links* quick action
   jumps to the Web links page.
+- **Travel** — the next trips with countdowns ("in 12 days", "day 2/5"),
+  a mini map of the lit countries and the two progress bars; click the map
+  to open the Travel page.
 - **Next 7 days** — an agenda list beside the Today card: for each of the
   coming seven days, the deadlines due, the tasks due and the alarms that
   will ring, in clock order, with a note icon where one is linked. Built from
@@ -172,6 +174,8 @@ The dashboard has eight in-plugin pages — nothing opens a markdown tab.
   resolved to `app://` resource URLs so they work offline.
 - Separate opacity sliders for the background and the card tint.
 - English and Chinese, switchable from the navbar.
+- A soft water-drop ripple wherever you click on the dashboard (switched off
+  under the system's *reduce motion* setting).
 
 ### Linked notes
 
@@ -187,7 +191,8 @@ moves (of notes and of the folders above them) and updates the paths itself.
 
 ## Data storage
 
-Tasks, projects, deadlines, habits and alarms all live in the plugin's
+Tasks, projects, deadlines, habits, alarms and travel (trips, lit countries,
+places visited) all live in the plugin's
 `data.json`, not in markdown notes. Every record carries a UUID, so edits and
 deletions are located by id rather than by line number.
 
@@ -286,7 +291,7 @@ taking over the workspace on every launch should be opt-in.
 
 Monet's *Water Lilies* (1906, Ryerson) ships with the plugin, baked into
 `styles.css` as a resized, recompressed data URI, and is enabled by default so
-a fresh install looks like the screenshots. Embedding it — rather than
+a fresh install has a background out of the box. Embedding it — rather than
 shipping a loose `background.jpg` — is what lets it survive the official
 Community Plugins install path, which only ever pulls `main.js`,
 `manifest.json` and `styles.css` from a release. The painting is in the public
@@ -305,6 +310,16 @@ In *Settings → Appearance* you can:
 
 The bundled image is referenced by the sentinel `@bundled`, which resolves to
 the embedded data URI regardless of where the plugin is installed.
+
+## Map data
+
+The Travel map uses [world-atlas](https://github.com/topojson/world-atlas)
+(Natural Earth, public domain) and country names from
+[i18n-iso-countries](https://github.com/michaelwittig/node-i18n-iso-countries)
+(MIT). Small states are taken from the 1:50m set as single points by
+`scripts/gen-small-countries.mjs`, which writes `src/smallCountries.json`.
+Boundaries are Natural Earth's de-facto lines; Taiwan is drawn and counted
+as part of China.
 
 ## License
 

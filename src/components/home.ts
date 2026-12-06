@@ -225,7 +225,6 @@ export function renderHomeHeader(
     b.onclick = onClick;
   };
   if (settings.icsUrl.trim()) toolBtn(`📅 ${t.homeSyncCalendar}`, () => runCommand(ctx, "sync-ics"));
-  toolBtn(`🔗 ${t.homeWebLinks}`, () => ctx.navigate?.("links"));
   toolBtn(`💾 ${t.homeBackupNow}`, () => runCommand(ctx, "export-backup"));
   toolBtn(`⚙️ ${t.homeSettings}`, () => {
     const s = (ctx.app as unknown as { setting?: { open: () => void; openTabById: (id: string) => void } }).setting;

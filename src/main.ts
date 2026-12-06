@@ -1,5 +1,6 @@
 import { Notice, Plugin, WorkspaceLeaf, addIcon } from "obsidian";
-import {
+import { normaliseCountryId } from "./worldmap";
+import { TravelPlace,
   DEFAULT_SETTINGS,
   AlarmItem,
   DashboardSettings,
@@ -20,6 +21,8 @@ import { VocabNotesService } from "./vocabNotes";
 import { DashboardView, VIEW_TYPE_DASHBOARD } from "./view";
 import { DeadlineQuickAddModal, TaskEditModal, VocabEditModal } from "./modals";
 import { runLookup } from "./lookup";
+import { ensureLastWeekReport, writeWeeklyReport } from "./report";
+import { ReadingTracker } from "./reading";
 import { openDeadlines } from "./components/taskDetails";
 import { IcsImportResult, fetchIcs, importIcsEvents, parseIcs } from "./ics";
 import {
@@ -33,6 +36,7 @@ import {
 } from "./mutations";
 
 export default class DashboardPlugin extends Plugin {
+  reading!: ReadingTracker;
   settings!: DashboardSettings;
   data!: DataService;
   focus!: FocusEngine;
@@ -82,6 +86,15 @@ export default class DashboardPlugin extends Plugin {
       keep: () => this.settings.autoBackupKeep,
       json: () => this.exportSettingsJson(),
     });
+
+    this.reading = new ReadingTracker(this.app, () => this.settings, () => this.saveSettings());
+    const poke = () => this.reading.poke();
+    for (const ev of ["keydown", "mousedown", "wheel", "pointermove", "touchstart"] as const) {
+      this.registerDomEvent(document, ev, poke, { passive: true, capture: true } as AddEventListenerOptions);
+    }
+    this.registerInterval(window.setInterval(() => this.reading.sample(), ReadingTracker.SAMPLE_MS));
+    // Saving rewrites data.json; once a minute is plenty for a reading log.
+    this.registerInterval(window.setInterval(() => void this.reading.flush(), 60_000));
 
     this.vocabNotes = new VocabNotesService(this.app, {
       settings: () => this.settings,
@@ -137,6 +150,26 @@ export default class DashboardPlugin extends Plugin {
     });
 
     this.addCommand({
+      id: "weekly-study-report",
+      name: "Generate weekly study report (this week)",
+      callback: async () => {
+        const f = await writeWeeklyReport(this.app, this.settings, new Date());
+        await this.app.workspace.getLeaf("tab").openFile(f);
+      },
+    });
+
+    this.addCommand({
+      id: "weekly-study-report-last",
+      name: "Generate weekly study report (last week)",
+      callback: async () => {
+        const d = new Date();
+        d.setDate(d.getDate() - 7);
+        const f = await writeWeeklyReport(this.app, this.settings, d);
+        await this.app.workspace.getLeaf("tab").openFile(f);
+      },
+    });
+
+    this.addCommand({
       id: "quick-add-vocab",
       name: "Quick add vocabulary word",
       callback: () => this.quickAddVocab(),
@@ -173,6 +206,17 @@ export default class DashboardPlugin extends Plugin {
       // Catch up the vocabulary notes with whatever changed while closed.
       this.vocabNotes.schedule();
       void this.syncIcsIfDue();
+      // Wait for the metadata cache, which the checklist counts read from.
+      let reported = false;
+      const report = () => {
+        if (reported) return;
+        reported = true;
+        void ensureLastWeekReport(this.app, this.settings).then((f) => {
+          if (f) new Notice(this.settings.lang === "cn" ? `📊 已生成上周学习周报：${f.basename}` : `📊 Last week's study report: ${f.basename}`);
+        });
+      };
+      if (this.app.metadataCache.resolvedLinks && Object.keys(this.app.metadataCache.resolvedLinks).length) report();
+      else this.registerEvent(this.app.metadataCache.on("resolved", report) as any);
     });
     // Long-running sessions cross midnight too; once an hour is plenty.
     this.registerInterval(
@@ -213,6 +257,7 @@ export default class DashboardPlugin extends Plugin {
       this.app.vault.on("rename", (f, old) => {
         this.data.invalidate(old);
         this.data.invalidate(f.path);
+        this.reading?.rename(f, old);
         void this.relinkNotes(old, f.path);
       })
     );
@@ -255,6 +300,7 @@ export default class DashboardPlugin extends Plugin {
   }
 
   onunload() {
+    void this.reading?.flush();
     this.focus?.unload();
     this.alarms?.unload();
   }
@@ -480,11 +526,27 @@ export default class DashboardPlugin extends Plugin {
       vocabLog: Object.fromEntries(
         Object.entries(raw?.vocabLog || {}).map(([k, v]) => [k, { ...v }])
       ),
+      readingLog: Object.fromEntries(
+        Object.entries(raw?.readingLog || {}).map(([k, v]) => [k, { ...v }])
+      ),
       scriptLog: Object.fromEntries(
         Object.entries(raw?.scriptLog || {}).map(([k, v]) => [k, { ...v }])
       ),
       icsDeletedUids: [...(raw?.icsDeletedUids || [])],
       homeLinks: (raw?.homeLinks || []).map((l) => ({ ...l })),
+      travelTrips: (raw?.travelTrips || []).map((tr) => ({
+        ...tr,
+        country: normaliseCountryId(tr.country || ""),
+      })),
+      travelVisited: [...new Set((raw?.travelVisited || []).map(normaliseCountryId))],
+      travelPlaces: Object.entries(raw?.travelPlaces || {}).reduce(
+        (acc, [k, list]) => {
+          const key = normaliseCountryId(k);
+          acc[key] = [...(acc[key] || []), ...(list || []).map((p) => ({ ...p, date: p.date ?? "" }))];
+          return acc;
+        },
+        {} as Record<string, TravelPlace[]>
+      ),
       customPanels: (raw?.customPanels || []).map((p) => ({
         ...p,
         items: (p.items || []).map((i) => ({ ...i, icon: i.icon ?? "" })),
