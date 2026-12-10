@@ -168,6 +168,12 @@ export class DataService {
     }
 
     let wordCount = 0;
+    // Share by course: words per direct subfolder of the courses root (the
+    // same folder the Courses module reads). No such folder → tag shares.
+    const cfgRoot = (this.settings.coursesRoot || "").replace(/^\/+|\/+$/g, "");
+    const root = cfgRoot && this.app.vault.getAbstractFileByPath(cfgRoot) ? cfgRoot : "";
+    const vocabRoot = (this.settings.vocabNotesFolder || "").replace(/\/+$/, "");
+    const courseWords: Record<string, number> = {};
     for (const f of files) {
       const cached = this.wordCache.get(f.path);
       let words: number;
@@ -182,6 +188,10 @@ export class DataService {
         this.wordCache.set(f.path, { mtime: f.stat.mtime, words });
       }
       wordCount += words;
+      if (root && f.path.startsWith(root + "/") && !(vocabRoot && f.path.startsWith(vocabRoot + "/"))) {
+        const rest = f.path.slice(root.length + 1).split("/");
+        if (rest.length > 1) courseWords[rest[0]] = (courseWords[rest[0]] || 0) + words;
+      }
 
       if (f.stat.ctime) {
         const mk = monthKey(new Date(f.stat.ctime));
@@ -214,9 +224,13 @@ export class DataService {
       }
       seen.forEach((t) => (tagCounts[t] = (tagCounts[t] || 0) + 1));
     }
-    const topTags = Object.entries(tagCounts)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 6);
+    const courseTotal = Object.values(courseWords).reduce((x, y) => x + y, 0);
+    // Slivers under 1% only crowd the legend.
+    const byCourse = Object.entries(courseWords).filter(([, w]) => w > 0 && w / courseTotal >= 0.01).sort((a, b) => b[1] - a[1]);
+    const topTags =
+      byCourse.length > 0
+        ? byCourse.slice(0, 7)
+        : Object.entries(tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
 
     return { noteCount: files.length, wordCount, linkCount, monthlyWords, topTags };
   }

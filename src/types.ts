@@ -411,6 +411,16 @@ export interface DashboardSettings {
   /** What the timer is currently attributed to; persists across reloads. */
   focusTarget: FocusTarget | null;
   storedTasks: StoredTask[];
+  /** Quick memos from the sidebar (see memo.ts). Newest first. */
+  memos: MemoItem[];
+  /** Plugin-recorded note activity per day (see noteLog.ts). */
+  noteLog: Record<string, { created: string[]; edited: string[] }>;
+  /** First day noteLog covers; earlier days fall back to file times. */
+  noteLogSince: string;
+  /** Overview Knowledge-pulse range: "7" | "30" | "90" | "year" | "365". */
+  pulseRange: string;
+  /** Overview heatmap colouring metric (see components/activity.ts). */
+  heatMetric: string;
   storedProjects: StoredProject[];
   /** Section names offered when adding a task. */
   taskSections: string[];
@@ -515,6 +525,11 @@ export const DEFAULT_SETTINGS: DashboardSettings = {
   focusTargets: {},
   focusTarget: null,
   storedTasks: [],
+  memos: [],
+  noteLog: {},
+  noteLogSince: "",
+  pulseRange: "30",
+  heatMetric: "score",
   storedProjects: [],
   taskSections: ["今日任务", "本周任务", "本月任务", "长期目标"],
 };
@@ -620,4 +635,12 @@ export interface VaultStats {
   linkCount: number;
   monthlyWords: Record<string, number>;
   topTags: Array<[string, number]>;
+}
+
+/** A flomo-style quick note captured in the sidebar. */
+export interface MemoItem {
+  id: string;
+  text: string;
+  /** ISO timestamp. */
+  createdAt: string;
 }

@@ -220,17 +220,58 @@ export function renderHomeHeader(
     // Pages on the first line, the other shortcuts on the next.
     tools.createDiv({ cls: "ed-home-panel-break" });
   }
-  const toolBtn = (label: string, onClick: () => void) => {
-    const b = tools.createEl("button", { cls: "ed-home-shortcut", text: label });
+  // Bottom-right strip of boxed groups: [backup | settings] [中|En] [☀|☾].
+  const seg = tools.createDiv({ cls: "ed-seg-wrap" });
+  const actionsG = seg.createDiv({ cls: "ed-seg ed-seg-actions" });
+  const toolBtn = (icon: string, label: string, onClick: () => void) => {
+    const b = actionsG.createEl("button", { cls: "ed-seg-btn ed-seg-action" });
+    setIcon(b.createSpan({ cls: "ed-nav-icon" }), icon);
+    b.createSpan({ cls: "ed-nav-text", text: label });
     b.onclick = onClick;
   };
-  if (settings.icsUrl.trim()) toolBtn(`📅 ${t.homeSyncCalendar}`, () => runCommand(ctx, "sync-ics"));
-  toolBtn(`💾 ${t.homeBackupNow}`, () => runCommand(ctx, "export-backup"));
-  toolBtn(`⚙️ ${t.homeSettings}`, () => {
+  if (settings.icsUrl.trim()) toolBtn("calendar-sync", t.homeSyncCalendar, () => runCommand(ctx, "sync-ics"));
+  toolBtn("hard-drive-download", t.homeBackupNow, () => runCommand(ctx, "export-backup"));
+  toolBtn("settings", t.homeSettings, () => {
     const s = (ctx.app as unknown as { setting?: { open: () => void; openTabById: (id: string) => void } }).setting;
     s?.open();
     s?.openTabById("elegant-dashboard");
   });
+
+  // Language and light/dark as segmented buttons, side by side at the
+  // bottom-right of the panel: [中|En] [☀|☾].
+  const group = () => seg.createDiv({ cls: "ed-seg" });
+  const segBtn = (
+    g: HTMLElement,
+    active: boolean,
+    label: { text?: string; icon?: string },
+    aria: string,
+    onClick: () => void
+  ) => {
+    const b = g.createEl("button", { cls: "ed-seg-btn" });
+    if (label.icon) setIcon(b, label.icon);
+    if (label.text) b.setText(label.text);
+    b.setAttr("aria-label", aria);
+    b.toggleClass("is-active", active);
+    b.onclick = () => {
+      if (!active) onClick();
+    };
+  };
+  const langG = group();
+  const setLang = async (l: "cn" | "en") => {
+    settings.lang = l;
+    await ctx.save();
+    ctx.refresh();
+  };
+  segBtn(langG, settings.lang === "cn", { text: "中" }, "中文", () => void setLang("cn"));
+  segBtn(langG, settings.lang === "en", { text: "En" }, "English", () => void setLang("en"));
+  const dark = document.body.hasClass("theme-dark");
+  const flip = () =>
+    (ctx.app as unknown as { commands: { executeCommandById: (id: string) => void } }).commands.executeCommandById(
+      "theme:toggle-light-dark"
+    );
+  const themeG = group();
+  segBtn(themeG, !dark, { icon: "sun" }, "Light", flip);
+  segBtn(themeG, dark, { icon: "moon" }, "Dark", flip);
 
   // ---- KPI tiles
   const kpis = root.createDiv({ cls: "ed-home-kpis" });

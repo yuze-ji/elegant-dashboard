@@ -1,7 +1,7 @@
 // Builds src/smallCountries.json: countries present in world-atlas 1:50m but
-// too small to appear in the 1:110m map (Singapore, Luxembourg, Malta …),
-// each reduced to one point (centre of its largest ring) so the Travel map
-// can draw it as a dot. Re-run after upgrading world-atlas:
+// too small to appear in the 1:110m map (Singapore, Malta, Monaco …), with
+// their real 1:50m outlines, so the Travel map can draw them as shapes that
+// become clickable once zoomed in. Re-run after upgrading world-atlas:
 //   node scripts/gen-small-countries.mjs
 import { readFileSync, writeFileSync } from "fs";
 import { feature } from "topojson-client";
@@ -32,23 +32,15 @@ for (const f of fc(load("countries-50m.json"))) {
   const id = key(f);
   if (coarse.has(id) || id === "010") continue;
   const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
-  // Largest outer ring by bounding-box area.
-  let best = null, bestArea = -1;
-  for (const p of polys) {
-    const r = p[0];
-    const xs = r.map((c) => c[0]), ys = r.map((c) => c[1]);
-    const a = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
-    if (a > bestArea) { bestArea = a; best = r; }
-  }
-  const xs = best.map((c) => c[0]), ys = best.map((c) => c[1]);
+  // Real 1:50m outline, coordinates rounded to ~100 m to keep the file small.
+  const r3 = (v) => Math.round(v * 1000) / 1000;
   out.push({
     id,
     name: f.properties.name,
-    lon: +((Math.min(...xs) + Math.max(...xs)) / 2).toFixed(2),
-    lat: +((Math.min(...ys) + Math.max(...ys)) / 2).toFixed(2),
     area: Math.round(polys.reduce((a, p) => a + polyArea(p), 0)),
+    polys: polys.map((p) => p.map((ring) => ring.map(([x, y]) => [r3(x), r3(y)]))),
   });
 }
 out.sort((a, b) => a.name.localeCompare(b.name));
 writeFileSync(new URL("../src/smallCountries.json", import.meta.url), JSON.stringify(out, null, 0) + "\n");
-console.log(out.length, "small countries:", out.map((o) => o.name).join(", "));
+console.log(out.length, "small countries");

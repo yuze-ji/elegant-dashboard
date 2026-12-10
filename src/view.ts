@@ -30,6 +30,27 @@ import { renderCourses } from "./components/courses";
 import { renderStats } from "./components/stats";
 import { renderTrends } from "./components/trends";
 import { renderFocusHistory } from "./components/focusHistory";
+import { renderPulse } from "./components/pulse";
+import { renderAnalogClock } from "./components/analogClock";
+
+/** Flips Obsidian between its light and dark base theme. */
+export function toggleTheme(app: unknown) {
+  (app as { commands: { executeCommandById: (id: string) => void } }).commands.executeCommandById(
+    "theme:toggle-light-dark"
+  );
+}
+
+const NAV_ICONS: Record<string, string> = {
+  dashboard: "layout-dashboard",
+  projects: "folder-kanban",
+  tasks: "check-square",
+  deadlines: "hourglass",
+  habits: "flame",
+  language: "languages",
+  focus: "timer",
+  links: "link",
+  travel: "plane",
+};
 
 export const VIEW_TYPE_DASHBOARD = "elegant-dashboard-view";
 
@@ -75,6 +96,7 @@ export class DashboardView extends ItemView {
     // the metadata cache, which can land after `modify`) both change Courses.
     this.registerEvent(this.app.vault.on("rename", () => this.scheduleRefresh()));
     this.registerEvent(this.app.metadataCache.on("changed", () => this.scheduleRefresh()));
+    this.registerEvent(this.app.workspace.on("css-change", () => void this.render()));
     // Click ripple: a ring that expands from the pointer and fades out.
     // Lives on <body> so dashboard re-renders don't cut the animation short.
     this.registerDomEvent(
@@ -196,16 +218,24 @@ export class DashboardView extends ItemView {
       guard("taskboard", () => renderTaskboard(grid, ctx, counts));
       guard("taskDetails", () => renderTaskDetails(grid, ctx, buckets, { full: true }));
     } else if (this.page === "deadlines") {
+      guard("agenda", () => renderAgenda(grid, ctx, tasks));
       guard("deadlines", () => renderDeadlineCalendar(grid, ctx));
     } else if (this.page === "habits") {
       guard("habits", () => renderHabitsPage(grid, ctx));
     } else if (this.page === "language") {
       guard("language", () => renderLanguagePage(grid, ctx));
     } else if (this.page === "focus") {
-      guard("focus", () => renderFocusTimer(grid, ctx, this.plugin.focus));
+      const row = grid.createDiv({ cls: "ed-compact-grid" });
+      guard("focus", () => renderFocusTimer(row, ctx, this.plugin.focus));
+      guard("clock", () => renderClock(row, ctx, this.plugin.alarms));
       guard("focusHistory", () => renderFocusHistory(grid, ctx, this.plugin.focus));
     } else if (this.page === "links") {
       guard("links", () => renderLinksPage(grid, ctx));
+      const row = grid.createDiv({ cls: "ed-compact-grid" });
+      guard("recent", () =>
+        renderRecent(row, ctx, this.plugin.data.getRecentFiles(settings.recentLimit))
+      );
+      guard("custom", () => renderCustomPanels(row, ctx));
     } else if (this.page === "travel") {
       guard("travel", () => renderTravelPage(grid, ctx));
     } else {
@@ -280,6 +310,99 @@ export class DashboardView extends ItemView {
           cell.dataset.module = id;
           guard(id, () => renderers[id](cell));
         }
+        return;
+      }
+
+      // Data-only Overview, grouped into themed sections. Tools (alarms,
+      // deadline editing, the timer, links …) live on their own pages.
+      {
+        const cn = settings.lang === "cn";
+        const on = (id: ModuleId) => settings.modules[id];
+        // Crisp-style panel: icon tile + title + subtitle, cards inside.
+        const section = (
+          parent: HTMLElement,
+          title: string,
+          icon = "activity",
+          sub = ""
+        ) => {
+          const sec = parent.createDiv({ cls: "ed-section" });
+          const head = sec.createDiv({ cls: "ed-section-head" });
+          setIcon(head.createDiv({ cls: "ed-section-icon" }), icon);
+          const txt = head.createDiv();
+          txt.createDiv({ cls: "ed-section-title", text: title });
+          if (sub) txt.createDiv({ cls: "ed-section-sub", text: sub });
+          return sec;
+        };
+        /** Drops a section whose only child is its header. */
+        const prune = (sec: HTMLElement) => {
+          if (sec.childElementCount <= 1) sec.remove();
+        };
+        const row = (cls: string) => host.createDiv({ cls: `ed-sec-row ${cls}` });
+
+        // Row A — pulse, full width (chart + review metrics side by side)
+        const rowA = row("is-full");
+        const sPulse = section(rowA, cn ? "知识脉冲" : "Knowledge pulse", "activity", cn ? "每日贡献分 · 环比 · 复盘" : "Daily score · trend · review");
+        guard("pulse", () => renderPulse(sPulse, ctx, activity, tasks));
+
+        // Row A2 — today (clock + completion) | focus history
+        const rowA2 = row("is-today");
+        const sToday = section(rowA2, cn ? "今日概况" : "Today", "sun", cn ? "时间" : "Time");
+        const todayGrid = sToday.createDiv({ cls: "ed-today-pair" });
+        if (on("clock")) guard("clock", () => renderAnalogClock(todayGrid, ctx));
+        if (settings.overviewLayout !== "home" && on("today"))
+          guard("today", () => renderTodayOverview(todayGrid, ctx, buckets));
+        if (todayGrid.childElementCount === 0) sToday.remove();
+        const sTime = section(rowA2, cn ? "专注投入" : "Focus", "timer", cn ? "专注时长 · 分布" : "Minutes · spread");
+        guard("focusHistory", () => renderFocusHistory(sTime, ctx, this.plugin.focus, { chartOnly: true }));
+
+        // Row B — notes & writing, full width
+        const rowB = row("is-full");
+        const sNotes = section(rowB, cn ? "笔记与写作" : "Notes & writing", "pen-line", cn ? "活动热力图 · 字数趋势 · 课程" : "Heatmap · words · courses");
+        if (on("activity")) guard("activity", () => renderActivity(sNotes, ctx, activity, tasks));
+        if (on("charts") || on("stats")) {
+          const r = sNotes.createDiv({ cls: "ed-charts-row" });
+          if (on("stats")) {
+            const col = r.createDiv({ cls: "ed-sidebar-col" });
+            guard("stats", () => renderStats(col, ctx, vaultStats));
+          }
+          if (on("charts")) {
+            const main = r.createDiv({ cls: "ed-charts-main" });
+            guard("charts", () => renderTrends(main, ctx, vaultStats, months));
+          }
+        }
+        prune(sNotes);
+
+        // Row C — habits | projects
+        const rowC = row("is-half");
+        const sHabit = section(rowC, cn ? "习惯" : "Habits", "flame", cn ? "打卡记录" : "Check-ins");
+        if (on("habits")) guard("habits", () => renderHabits(sHabit, ctx, { readOnly: true }));
+        prune(sHabit);
+        const sProj = section(rowC, cn ? "项目进度" : "Projects", "folder-kanban", cn ? "进行中" : "In progress");
+        if (on("projects"))
+          guard("projects", () => renderProjects(sProj, ctx, projects, { readOnly: true }));
+        prune(sProj);
+
+        // Row D — vocab | courses
+        const rowD = row("is-half");
+        const sLang = section(rowD, cn ? "生词" : "Vocabulary", "languages", cn ? "复习 · 掌握" : "Review · mastery");
+        if (on("language")) guard("language", () => renderLanguage(sLang, ctx));
+        prune(sLang);
+        const sCourse = section(rowD, cn ? "课程" : "Courses", "graduation-cap", cn ? "学期进度" : "Semester");
+        if (on("courses")) guard("courses", () => renderCourses(sCourse, ctx));
+        prune(sCourse);
+
+        // Row E — travel map, full width
+        const rowE = row("is-full");
+        const sTravel = section(rowE, cn ? "旅行足迹" : "Travel", "plane", cn ? "去过的国家" : "Countries visited");
+        if (on("travel")) guard("travel", () => renderTravel(sTravel, ctx));
+        prune(sTravel);
+
+        host.querySelectorAll(".ed-sec-row").forEach((r) => {
+          if (r.childElementCount === 0) r.remove();
+          else if (r.childElementCount === 1) r.addClass("is-single");
+        });
+
+        if (prevScroll > 0) scroll.scrollTop = prevScroll;
         return;
       }
 
@@ -399,7 +522,11 @@ export class DashboardView extends ItemView {
     // Page switcher — stays inside the plugin instead of opening the notes.
     const links = nav.createDiv({ cls: "ed-nav-links" });
     const mkPage = (page: Page, label: string) => {
-      const b = links.createEl("button", { cls: "ed-nav-link", text: label });
+      // Icon tile + label, the same look as the Overview section headers.
+      const text = label.slice(label.indexOf(" ") + 1); // drop the emoji
+      const b = links.createEl("button", { cls: "ed-nav-link" });
+      setIcon(b.createSpan({ cls: "ed-nav-icon" }), NAV_ICONS[page]);
+      b.createSpan({ cls: "ed-nav-text", text });
       if (this.page === page) b.addClass("is-active");
       b.onclick = () => {
         if (this.page === page) return;
@@ -422,7 +549,9 @@ export class DashboardView extends ItemView {
     // No "open note" affordance: tasks and projects live in the plugin's own
     // data file, so there is no underlying markdown to jump to.
 
-    const refreshBtn = right.createEl("button", { cls: "ed-icon-btn" });
+    // Refresh + language share one cell of the page grid (see .ed-nav-tools).
+    const tools = right.createDiv({ cls: "ed-nav-tools" });
+    const refreshBtn = tools.createEl("button", { cls: "ed-icon-btn" });
     setIcon(refreshBtn, "refresh-cw");
     refreshBtn.setAttr("aria-label", t.refresh);
     refreshBtn.onclick = () => {
@@ -430,7 +559,7 @@ export class DashboardView extends ItemView {
       void this.render();
     };
 
-    const langWrap = right.createDiv({ cls: "ed-lang" });
+    const langWrap = tools.createDiv({ cls: "ed-lang" });
     const mkLang = (code: "cn" | "en", label: string) => {
       const s = langWrap.createSpan({ cls: "ed-lang-opt", text: label });
       if (settings.lang === code) s.addClass("is-active");
@@ -444,5 +573,20 @@ export class DashboardView extends ItemView {
     mkLang("cn", "中");
     langWrap.createSpan({ cls: "ed-lang-sep", text: "/" });
     mkLang("en", "En");
+
+    // Light / dark in the same segmented style as 中 / En, right after it.
+    const themeWrap = tools.createDiv({ cls: "ed-lang ed-theme" });
+    const isDark = document.body.hasClass("theme-dark");
+    const mkTheme = (dark: boolean, icon: string) => {
+      const s = themeWrap.createSpan({ cls: "ed-lang-opt" });
+      setIcon(s, icon);
+      if (isDark === dark) s.addClass("is-active");
+      s.onclick = () => {
+        if (isDark !== dark) toggleTheme(this.app);
+      };
+    };
+    mkTheme(false, "sun");
+    themeWrap.createSpan({ cls: "ed-lang-sep", text: "/" });
+    mkTheme(true, "moon");
   }
 }

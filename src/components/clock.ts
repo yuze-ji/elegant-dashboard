@@ -9,10 +9,17 @@ import { flipGroup, flipSeparator } from "./flip";
 /** Fast enough that a second flips within a frame or two of the real tick. */
 const TICK_MS = 200;
 
-export function renderClock(parent: HTMLElement, ctx: Ctx, engine: AlarmEngine) {
+export function renderClock(
+  parent: HTMLElement,
+  ctx: Ctx,
+  engine: AlarmEngine,
+  opts: { alarms?: boolean } = {}
+) {
   const { t, settings } = ctx;
   const root = card(parent);
   root.addClass("ed-clock");
+  // Face-only: the Overview shows the time; alarms are managed on Focus.
+  if (opts.alarms === false) root.addClass("is-face-only");
 
   // ------------------------------------------------------------- flip face
   const face = root.createDiv({ cls: "ed-clock-face" });

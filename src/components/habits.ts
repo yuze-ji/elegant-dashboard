@@ -29,9 +29,11 @@ const STRIP_DAYS = 14;
  *  without a free-number field to validate. */
 const TARGET_PRESETS = [1, 2, 3, 4, 5, 6, 7];
 
-export function renderHabits(parent: HTMLElement, ctx: Ctx) {
+export function renderHabits(parent: HTMLElement, ctx: Ctx, opts: { readOnly?: boolean } = {}) {
   const { t } = ctx;
   const root = card(parent, `🔥 ${t.habits}`);
+  // Read-only on the data-only Overview: the record, no editing controls.
+  if (opts.readOnly) root.addClass("is-readonly");
   const store = storeOf(ctx);
 
   const list = root.createDiv({ cls: "ed-habit-list" });
@@ -41,7 +43,7 @@ export function renderHabits(parent: HTMLElement, ctx: Ctx) {
     for (const h of ctx.settings.habits) renderHabitRow(list, ctx, store, h);
   }
 
-  renderAddRow(root, ctx, store);
+  if (!opts.readOnly) renderAddRow(root, ctx, store);
 }
 
 /**

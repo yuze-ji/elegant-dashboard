@@ -95,22 +95,14 @@ function drawMap(
   svg.setAttribute("viewBox", MAP_VIEWBOX);
   svg.setAttribute("class", "ed-travel-map");
   svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
-  // Shapes first, dots after, so a small island state sits on top.
+  // Small states last, so Monaco or San Marino sits on top of its neighbour.
   const all = mapCountries(ctx.settings.lang);
-  const ordered = [...all.filter((c) => !c.dot), ...all.filter((c) => c.dot)];
+  const ordered = [...all.filter((c) => !c.small), ...all.filter((c) => c.small)];
   for (const c of ordered) {
-    let path: SVGElement;
-    if (c.dot) {
-      path = document.createElementNS(SVG_NS, "circle");
-      path.setAttribute("cx", c.dot.x.toFixed(1));
-      path.setAttribute("cy", c.dot.y.toFixed(1));
-      path.setAttribute("r", "1.6");
-    } else {
-      path = document.createElementNS(SVG_NS, "path");
-      path.setAttribute("d", c.d);
-    }
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", c.d);
     const cls = ["ed-travel-country"];
-    if (c.dot) cls.push("is-dot");
+    if (c.small) cls.push("is-small");
     if (lit.has(c.id)) cls.push("is-lit");
     else if (planned.has(c.id)) cls.push("is-planned");
     if (c.id === justLit && lit.has(c.id)) cls.push("is-just-lit");
@@ -155,8 +147,8 @@ interface View { x: number; y: number; w: number; h: number }
  *  re-renders the page, which should not throw you back to the world view). */
 let bigView: View | null = null;
 
-const MAX_ZOOM = 12;
-const DOT_RADIUS = 1.6;
+/** Deep enough that Monaco and the Vatican are a few pixels across. */
+const MAX_ZOOM = 60;
 
 /**
  * Wheel / pinch to zoom around the pointer, drag to pan, plus + / − / reset
@@ -167,7 +159,6 @@ function enableZoom(box: HTMLElement, svg: SVGSVGElement) {
   const [bx, by, bw, bh] = svg.getAttribute("viewBox")!.split(" ").map(Number);
   const base: View = { x: bx, y: by, w: bw, h: bh };
   let view: View = bigView && bigView.w <= base.w ? { ...bigView } : { ...base };
-  const dots = Array.from(svg.querySelectorAll("circle"));
 
   const clamp = (v: View): View => {
     const w = Math.min(base.w, Math.max(base.w / MAX_ZOOM, v.w));
@@ -180,10 +171,10 @@ function enableZoom(box: HTMLElement, svg: SVGSVGElement) {
     view = clamp(view);
     bigView = view;
     svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
-    // Dots keep a steady on-screen size instead of ballooning when zoomed.
-    const r = DOT_RADIUS * Math.max(0.12, view.w / base.w);
-    for (const d of dots) d.setAttribute("r", r.toFixed(2));
     box.toggleClass("is-zoomed", view.w < base.w - 0.01);
+    // Past 3× the small states get a few pixels of invisible click margin;
+    // at world scale that margin would steal clicks from their neighbours.
+    box.toggleClass("is-deep", base.w / view.w >= 3);
   };
   /** Zoom by `factor` (<1 = in) keeping screen point (px, py) fixed. */
   const zoomAt = (factor: number, px: number, py: number) => {

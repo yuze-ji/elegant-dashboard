@@ -1,4 +1,5 @@
-import { ActivityData } from "../types";
+import { ActivityData, TaskItem } from "../types";
+import { DayScore, computeScores } from "./pulse";
 import { Ctx, HEAT_COLORS, badge, card, heatLevel } from "../ui";
 import {
   addDays,
@@ -58,8 +59,60 @@ export function placeMonthLabels(monthsRow: HTMLElement, gridEl: HTMLElement) {
 // The month strip is already offset by the weekday gutter via CSS margin-left,
 // so month labels position from 0 relative to the grid.
 
-export function renderActivity(parent: HTMLElement, ctx: Ctx, activity: ActivityData) {
+type HeatMetric = "edits" | "score" | "focus" | "tasks" | "created" | "vocab" | "habits";
+
+export function renderActivity(
+  parent: HTMLElement,
+  ctx: Ctx,
+  activity: ActivityData,
+  tasks: TaskItem[] = []
+) {
   const { t } = ctx;
+  const cn = ctx.settings.lang === "cn";
+
+  // ---- metric switch: what the cells are coloured by
+  const METRICS: Array<[HeatMetric, string, string]> = cn
+    ? [["score", "贡献分", "分"], ["edits", "文件活动", "个文件"], ["focus", "深度专注", "分钟"], ["tasks", "完成任务", "个"], ["created", "新建笔记", "篇"], ["vocab", "生词", "次"], ["habits", "习惯打卡", "个"]]
+    : [["score", "Score", "pts"], ["edits", "File activity", "files"], ["focus", "Focus", "min"], ["tasks", "Tasks done", ""], ["created", "New notes", ""], ["vocab", "Vocab", ""], ["habits", "Habits", ""]];
+  let metric = (ctx.settings.heatMetric || "score") as HeatMetric;
+  const today0 = startOfDay(new Date());
+  const scoreMap = new Map<string, DayScore>(
+    computeScores(ctx, activity, tasks, addDays(today0, -400), today0).map((d) => [d.date, d])
+  );
+  const valueOf = (key: string): number => {
+    if (metric === "edits") return activity.modified[key] || 0;
+    const d = scoreMap.get(key);
+    if (!d) return 0;
+    switch (metric) {
+      case "score": return d.score;
+      case "focus": return d.raw.focusMin;
+      case "tasks": return d.raw.tasks;
+      case "created": return d.raw.created;
+      case "vocab": return d.raw.vocab;
+      case "habits": return d.raw.habits;
+    }
+    return 0;
+  };
+  // Scale against the year's 95th percentile so one outlier doesn't wash
+  // every other day out to level 1.
+  let scaleMax = 1;
+  const rescale = () => {
+    const vals: number[] = [];
+    for (const k of eachDay(addDays(today0, -364), today0)) {
+      const v = valueOf(k);
+      if (v > 0) vals.push(v);
+    }
+    vals.sort((a, b) => a - b);
+    scaleMax = vals.length ? vals[Math.min(vals.length - 1, Math.floor(vals.length * 0.95))] : 1;
+  };
+  const levelOf = (key: string): number => {
+    const v = valueOf(key);
+    if (metric === "edits") return heatLevel(v);
+    if (v <= 0) return 0;
+    return Math.max(1, Math.min(4, Math.ceil((v / scaleMax) * 4)));
+  };
+  const metricLabel = () => METRICS.find((m) => m[0] === metric)!;
+
   const root = card(parent, t.noteActivity);
   root.addClass("ed-activity");
   root.createDiv({ cls: "ed-divider" });
@@ -75,7 +128,8 @@ export function renderActivity(parent: HTMLElement, ctx: Ctx, activity: Activity
     let newFiles = 0;
     for (const d of dates) {
       const c = activity.modified[d] || 0;
-      if (c > 0) activeDays++;
+      // Same definition as Pulse / monthly report: any contribution that day.
+      if ((scoreMap.get(d)?.score ?? 0) > 0) activeDays++;
       totalFiles += c;
       newFiles += (activity.created[d] || []).length;
     }
@@ -102,7 +156,10 @@ export function renderActivity(parent: HTMLElement, ctx: Ctx, activity: Activity
       });
       tooltip.createDiv({
         cls: "ed-tooltip-count",
-        text: `${activity.modified[dateStr] || 0} ${t.fileActivity}`,
+        text:
+          metric === "edits"
+            ? `${activity.modified[dateStr] || 0} ${t.fileActivity}`
+            : `${metricLabel()[1]} ${Math.round(valueOf(dateStr) * 10) / 10} ${metricLabel()[2]}`,
       });
       const focus = ctx.settings.focusLog[dateStr] || 0;
       if (focus > 0) {
@@ -156,9 +213,11 @@ export function renderActivity(parent: HTMLElement, ctx: Ctx, activity: Activity
   const buildLegend = (host: HTMLElement) => {
     const legend = host.createDiv({ cls: "ed-legend" });
     legend.createSpan({ text: t.less });
-    HEAT_COLORS.forEach((c) => {
+    // Legend follows the same CSS variables as the cells, so a scoped
+    // palette (the Overview's blue scale) recolours both together.
+    HEAT_COLORS.forEach((_, i) => {
       const box = legend.createDiv({ cls: "ed-legend-box" });
-      box.style.background = c;
+      box.style.background = `var(--ed-heat-${i})`;
     });
     legend.createSpan({ text: t.more });
     return legend;
@@ -199,8 +258,7 @@ export function renderActivity(parent: HTMLElement, ctx: Ctx, activity: Activity
           continue;
         }
         const key = toKey(day);
-        const count = activity.modified[key] || 0;
-        cell.dataset.level = String(heatLevel(count));
+        cell.dataset.level = String(levelOf(key));
         if (key === todayStr) cell.addClass("is-today");
         attachTooltip(cell, key);
 
@@ -217,6 +275,20 @@ export function renderActivity(parent: HTMLElement, ctx: Ctx, activity: Activity
       weekIndex++;
     }
     placeMonthLabels(monthsRow, gridEl);
+    // Open on the most recent weeks (right end), not on last year's January.
+    // A dashboard rendered in a background tab has no width yet, so also
+    // wait for the first real layout (once) before jumping to the end.
+    const toEnd = () => (scroll.scrollLeft = scroll.scrollWidth);
+    toEnd();
+    window.requestAnimationFrame(toEnd);
+    const ro = new ResizeObserver(() => {
+      if (scroll.clientWidth > 0) {
+        toEnd();
+        ro.disconnect();
+      }
+    });
+    ro.observe(scroll);
+    ctx.onCleanup(() => ro.disconnect());
 
     renderBadges(body, eachDay(start, today));
   };
@@ -244,9 +316,8 @@ export function renderActivity(parent: HTMLElement, ctx: Ctx, activity: Activity
     for (let d = 1; d <= last.getDate(); d++) {
       const day = new Date(now.getFullYear(), now.getMonth(), d);
       const key = toKey(day);
-      const count = activity.modified[key] || 0;
       const cell = grid.createDiv({ cls: "ed-cal-cell", text: String(d) });
-      cell.dataset.level = String(heatLevel(count));
+      cell.dataset.level = String(levelOf(key));
       if (key === todayStr) cell.addClass("is-today");
       attachTooltip(cell, key);
     }
@@ -269,7 +340,7 @@ export function renderActivity(parent: HTMLElement, ctx: Ctx, activity: Activity
     for (let i = 0; i < 7; i++) {
       const day = addDays(start, i);
       const key = toKey(day);
-      const count = activity.modified[key] || 0;
+      const count = Math.round(valueOf(key) * 10) / 10;
       const cardEl = row.createDiv({ cls: "ed-week-card" });
       if (key === todayStr) cardEl.addClass("is-today");
       cardEl.createDiv({
@@ -277,7 +348,7 @@ export function renderActivity(parent: HTMLElement, ctx: Ctx, activity: Activity
         text: t.weekdayShort[isoWeekday(day) - 1],
       });
       const dot = cardEl.createDiv({ cls: "ed-week-dot" });
-      dot.dataset.level = String(heatLevel(count));
+      dot.dataset.level = String(levelOf(key));
       attachTooltip(dot, key);
       cardEl.createDiv({ cls: "ed-week-count", text: String(count) });
       cardEl.createDiv({
@@ -292,6 +363,18 @@ export function renderActivity(parent: HTMLElement, ctx: Ctx, activity: Activity
   const draw = () => {
     body.empty();
     tooltip.removeClass("is-visible");
+    rescale();
+    const chips = body.createDiv({ cls: "ed-heat-metrics" });
+    for (const [id, label] of METRICS) {
+      const b = chips.createEl("button", { cls: "ed-heat-metric", text: label });
+      b.toggleClass("is-active", id === metric);
+      b.onclick = () => {
+        metric = id;
+        ctx.settings.heatMetric = id;
+        void ctx.save();
+        draw();
+      };
+    }
     if (mode === "year") drawYear();
     else if (mode === "month") drawMonth();
     else drawWeek();

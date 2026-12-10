@@ -11,8 +11,9 @@ import type { Lang } from "./types";
 /**
  * World map for the Travel module, bundled so it works offline.
  *
- * Shapes: Natural Earth 1:110m via world-atlas (177 countries; very small
- * states such as Singapore are not drawn at this scale). Drawn in the
+ * Shapes: Natural Earth 1:110m via world-atlas, plus the real 1:50m outlines
+ * of the ~60 states too small for 1:110m (Singapore, Malta, Monaco …), so
+ * they can be clicked once zoomed in. Drawn in the
  * Natural Earth projection, with Antarctica dropped and the map cropped to
  * 84°N … 58°S.
  *
@@ -24,10 +25,10 @@ export interface MapCountry {
   id: string;
   /** Localised display name. */
   name: string;
-  /** SVG path data in map units ("" for a dot-only country). */
+  /** SVG path data in map units. */
   d: string;
-  /** Countries too small for the 1:110m shapes are drawn as a dot here. */
-  dot?: { x: number; y: number };
+  /** A state too small for the 1:110m set, drawn from its 1:50m outline. */
+  small?: boolean;
   /** Area in km² (on a sphere; outlines are simplified, so approximate). */
   area: number;
 }
@@ -88,7 +89,7 @@ let shapes: Array<{
   fallback: string;
   alpha2: string | null;
   d: string;
-  dot?: { x: number; y: number };
+  small?: boolean;
   area: number;
 }> | null = null;
 
@@ -117,13 +118,13 @@ function areaOf(geom: Geometry): number {
   return a;
 }
 
-function ringPath(ring: Position[], shift: number): string {
+function ringPath(ring: Position[], shift: number, digits: number): string {
   return (
     "M" +
     ring
       .map(([lon, lat]) => {
         const [x, y] = natEarth(lon - CENTER_LON + shift, lat);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
+        return `${x.toFixed(digits)},${y.toFixed(digits)}`;
       })
       .join("L") +
     "Z"
@@ -137,7 +138,8 @@ function ringPath(ring: Position[], shift: number): string {
  * more shifted by 360° for the part hanging off the edge; the SVG viewBox
  * clips both copies at the map border.
  */
-function pathOf(geom: Geometry): string {
+/** `digits`: 1 (≈10 km) is plenty for the world view; small states need 3. */
+function pathOf(geom: Geometry, digits = 1): string {
   const polys: Position[][][] =
     geom.type === "Polygon"
       ? [geom.coordinates]
@@ -165,9 +167,9 @@ function pathOf(geom: Geometry): string {
       const turn = -360 * Math.round(mid / 360);
       const min = Math.min(...lons) + turn;
       const max = Math.max(...lons) + turn;
-      d += ringPath(ring, turn);
-      if (max > 180) d += ringPath(ring, turn - 360);
-      if (min < -180) d += ringPath(ring, turn + 360);
+      d += ringPath(ring, turn, digits);
+      if (max > 180) d += ringPath(ring, turn - 360, digits);
+      if (min < -180) d += ringPath(ring, turn + 360, digits);
     }
   }
   return d;
@@ -206,22 +208,17 @@ function buildShapes() {
   // Small states missing at 1:110m (Singapore, Malta, Monaco …), from
   // src/smallCountries.json (see scripts/gen-small-countries.mjs). Hong Kong
   // and Macao are part of China; the Siachen Glacier is not a country.
-  const dots = (small as Array<{ id: string; name: string; lon: number; lat: number; area: number }>)
+  const smalls = (small as Array<{ id: string; name: string; area: number; polys: Position[][][] }>)
     .filter((c) => !SKIP_SMALL.includes(c.id) && !c.id.startsWith("name:"))
-    .map((c) => {
-      let rel = c.lon - CENTER_LON;
-      rel -= 360 * Math.round(rel / 360);
-      const [x, y] = natEarth(rel, c.lat);
-      return {
-        id: c.id,
-        fallback: c.name,
-        alpha2: numToAlpha2.get(c.id) ?? null,
-        d: "",
-        dot: { x, y },
-        area: c.area,
-      };
-    });
-  return [...list.filter((c) => c.id !== TAIWAN), ...dots];
+    .map((c) => ({
+      id: c.id,
+      fallback: c.name,
+      alpha2: numToAlpha2.get(c.id) ?? null,
+      d: pathOf({ type: "MultiPolygon", coordinates: c.polys }, 3),
+      small: true,
+      area: c.area,
+    }));
+  return [...list.filter((c) => c.id !== TAIWAN), ...smalls];
 }
 
 const CHINA = "156";
@@ -250,7 +247,7 @@ export function mapCountries(lang: Lang): MapCountry[] {
       (s.alpha2 && ((lang === "en" && EN_SHORT[s.alpha2]) || pick(table[s.alpha2]))) ||
       s.fallback,
     d: s.d,
-    dot: s.dot,
+    small: s.small,
     area: s.area,
   }));
   list.sort((a, b) => a.name.localeCompare(b.name, lang === "cn" ? "zh" : "en"));

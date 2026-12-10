@@ -58,7 +58,7 @@ export function renderTrends(parent: HTMLElement, ctx: Ctx, stats: VaultStats, m
       trendCanvas,
       trendW,
       trendH,
-      { labels: monthLabels, values: monthValues, color: "#9AD0B4", colors },
+      { labels: monthLabels, values: monthValues, color: "#6B8BD6", colors },
       barHover
     );
 

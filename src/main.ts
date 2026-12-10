@@ -1,3 +1,6 @@
+import { NoteLogger } from "./noteLog";
+import { startIconizer } from "./iconize";
+import { MemoView, VIEW_TYPE_MEMO } from "./memo";
 import { Notice, Plugin, WorkspaceLeaf, addIcon } from "obsidian";
 import { normaliseCountryId } from "./worldmap";
 import { TravelPlace,
@@ -45,6 +48,8 @@ export default class DashboardPlugin extends Plugin {
   vocabNotes!: VocabNotesService;
 
   async onload() {
+    // Emoji → line icons across the plugin's own UI (see iconize.ts).
+    this.register(startIconizer());
     await this.loadSettings();
 
     // A capital G in the Google shape — an open ring with the bar running in
@@ -105,6 +110,14 @@ export default class DashboardPlugin extends Plugin {
       VIEW_TYPE_DASHBOARD,
       (leaf: WorkspaceLeaf) => new DashboardView(leaf, this)
     );
+
+    this.registerView(VIEW_TYPE_MEMO, (leaf: WorkspaceLeaf) => new MemoView(leaf, this));
+    this.addRibbonIcon("feather", "Quick memo / 速记", () => void this.activateMemo());
+    this.addCommand({
+      id: "open-memo",
+      name: "Open quick memo sidebar",
+      callback: () => void this.activateMemo(),
+    });
 
     this.addRibbonIcon("layout-dashboard", this.strings().dashboard, () => {
       void this.activateView();
@@ -198,6 +211,9 @@ export default class DashboardPlugin extends Plugin {
     // were open at quit, or spawn a second dashboard next to one the saved
     // layout already had open.
     this.app.workspace.onLayoutReady(() => {
+      // After layout: the vault's own startup indexing fires create events.
+      const noteLog = new NoteLogger(() => this.settings, () => this.saveData(this.settings));
+      noteLog.register(this.app.vault, (ref) => this.registerEvent(ref));
       if (this.settings.openOnStartup) void this.activateView();
       // After layout, not during onload: a startup snapshot is not urgent.
       void this.backup.ensureToday();
@@ -433,6 +449,19 @@ export default class DashboardPlugin extends Plugin {
     return I18N[this.settings.lang] || I18N.cn;
   }
 
+
+  async activateMemo() {
+    const { workspace } = this.app;
+    const existing = workspace.getLeavesOfType(VIEW_TYPE_MEMO);
+    if (existing.length > 0) {
+      await workspace.revealLeaf(existing[0]);
+      return;
+    }
+    const leaf = workspace.getRightLeaf(false);
+    if (!leaf) return;
+    await leaf.setViewState({ type: VIEW_TYPE_MEMO, active: true });
+    await workspace.revealLeaf(leaf);
+  }
 
   async activateView() {
     const { workspace } = this.app;
