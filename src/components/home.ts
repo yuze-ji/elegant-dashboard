@@ -66,8 +66,6 @@ export function linkMark(url: string): { icon?: string; emoji?: string } {
     [/(^|\.)openai\.com$|(^|\.)chatgpt\.com$/, { icon: "sparkles|bot" }],
     [/(^|\.)claude\.ai$|(^|\.)anthropic\.com$/, { icon: "sparkles|bot" }],
     [/(^|\.)kaggle\.com$/, { icon: "bar-chart-3|bar-chart" }],
-    // Before the generic moodle rule: moodle.tum.de gets the TUM mark.
-    [/(^|\.)tum\.de$/, { icon: "ed-tum|school|graduation-cap" }],
     [/(^|\.)moodle\./, { icon: "book-open|book" }],
     [/(^|\.)zoom\.us$/, { icon: "video" }],
     [/(^|\.)figma\.com$/, { icon: "figma|pen-tool" }],

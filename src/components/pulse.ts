@@ -388,7 +388,21 @@ function renderMetrics(
     const ratio = n ? active / n : 0;
     const R = 15;
     const C = 2 * Math.PI * R;
-    row.innerHTML = `<svg class="ed-metric-ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="${R}" class="bg"/><circle cx="20" cy="20" r="${R}" class="fg" stroke-dasharray="${C * ratio} ${C}" transform="rotate(-90 20 20)"/></svg>`;
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = row.appendChild(document.createElementNS(NS, "svg"));
+    svg.setAttribute("class", "ed-metric-ring");
+    svg.setAttribute("viewBox", "0 0 40 40");
+    for (const cls of ["bg", "fg"]) {
+      const c = svg.appendChild(document.createElementNS(NS, "circle"));
+      c.setAttribute("cx", "20");
+      c.setAttribute("cy", "20");
+      c.setAttribute("r", String(R));
+      c.setAttribute("class", cls);
+      if (cls === "fg") {
+        c.setAttribute("stroke-dasharray", `${C * ratio} ${C}`);
+        c.setAttribute("transform", "rotate(-90 20 20)");
+      }
+    }
     const txt = row.createDiv();
     const big = txt.createDiv({ cls: "ed-metric-big" });
     big.createSpan({ text: String(active) });

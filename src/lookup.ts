@@ -3,16 +3,14 @@ import type { Strings } from "./i18n";
 import type { Lang } from "./types";
 
 /**
- * Free, key-less word lookup for the vocabulary module. Three sources, each
- * optional, none authoritative:
+ * Free, key-less word lookup for the vocabulary module, using documented
+ * public APIs only. Each source is optional, none authoritative:
  *
- *   1. Google Translate's public "gtx" endpoint — the same one the browser
- *      extension uses; no key, but unofficial and could stop working.
- *   2. MyMemory (api.mymemory.translated.net) — a public translation memory
- *      with an anonymous quota (a few thousand characters a day); used only
- *      when (1) fails.
- *   3. English Wiktionary's REST API — a dictionary definition in English,
+ *   1. MyMemory (api.mymemory.translated.net) — a public translation memory
+ *      with an anonymous quota (a few thousand characters a day).
+ *   2. English Wiktionary's REST API — a dictionary definition in English,
  *      and an example sentence in the word's own language where one exists.
+ *   3. Jisho.org — kana readings for Japanese words.
  *
  * The result is a suggestion to fill empty fields with, never something
  * written to the deck on its own.
@@ -74,31 +72,6 @@ interface Translation {
   reading: string;
 }
 
-async function googleTranslate(word: string, from: string, to: string): Promise<Translation> {
-  // dt=rm (the reading) nudges the translation itself for some pairs
-  // ("Haus" → 房 instead of 房子), so only ask for it where it is wanted.
-  const url =
-    "https://translate.googleapis.com/translate_a/single?client=gtx&dt=t" +
-    (READING_LANGS.has(from) ? "&dt=rm" : "") +
-    `&sl=${encodeURIComponent(from)}&tl=${encodeURIComponent(to)}&q=${encodeURIComponent(word)}`;
-  const res = await requestUrl({ url, throw: false });
-  if (res.status !== 200) return { text: "", reading: "" };
-  const data = res.json as unknown;
-  // Shape: [[["translation","source",...], ..., [null,null,"<target rm>","<source rm>"]], ...]
-  if (!Array.isArray(data) || !Array.isArray(data[0])) return { text: "", reading: "" };
-  const segs = data[0] as unknown[];
-  const text = segs
-    .map((seg) => (Array.isArray(seg) && typeof seg[0] === "string" ? seg[0] : ""))
-    .join("")
-    .trim();
-  const rm = segs.find((seg) => Array.isArray(seg) && seg[0] == null && typeof seg[3] === "string") as
-    | unknown[]
-    | undefined;
-  const reading = rm && READING_LANGS.has(from) ? String(rm[3]).trim() : "";
-  // An untranslatable word comes back unchanged — not a translation.
-  return { text: text.toLowerCase() === word.toLowerCase() ? "" : text, reading };
-}
-
 /**
  * Kana reading of a Japanese word from Jisho.org's public API (free, no
  * key). Only an entry whose written form is exactly the word counts —
@@ -142,18 +115,13 @@ async function jisho(word: string): Promise<{ reading: string; common: boolean }
 
 const jishoReading = async (word: string) => (await jisho(word)).reading;
 
-/** Reading of `word` in its own language: kana for Japanese (romaji as a
- *  fallback), romanisation elsewhere, via a throwaway translation. */
+/** Kana reading of a Japanese word (via Jisho); other languages have no
+ *  key-less, documented romanisation source, so they get none. */
 async function readingOf(word: string, lang: string): Promise<string> {
-  if (!READING_LANGS.has(lang)) return "";
-  if (lang === "ja") {
-    // A word already written in kana carries its own reading.
-    if (!hasHan(word)) return "";
-    const kana = await jishoReading(word).catch(() => "");
-    if (kana) return kana;
-  }
-  const r = await googleTranslate(word, lang, lang === "en" ? "zh-CN" : "en").catch(() => null);
-  return r?.reading ?? "";
+  if (!READING_LANGS.has(lang) || lang !== "ja") return "";
+  // A word already written in kana carries its own reading.
+  if (!hasHan(word)) return "";
+  return jishoReading(word).catch(() => "");
 }
 
 const withReading = (meaning: string, reading: string) =>
@@ -248,9 +216,7 @@ export async function lookupWord(
     if (asJa.common) reverse = false;
   }
   if (reverse) {
-    const translated = await googleTranslate(typed, "zh-CN", from)
-      .catch(() => ({ text: "", reading: "" }))
-      .then((t) => t.text || myMemory(typed, "zh-CN", from).catch(() => ""));
+    const translated = await myMemory(typed, "zh-CN", from).catch(() => "");
     if (translated && translated !== typed) {
       const [wikt, reading] = await Promise.all([
         wiktionary(translated, from).catch(() => ({ definition: "", example: "" })),
@@ -263,14 +229,11 @@ export async function lookupWord(
 
   const w = typed;
 
-  const [g, wikt] = await Promise.all([
-    from === targetCode
-      ? Promise.resolve({ text: "", reading: "" })
-      : googleTranslate(w, from, targetCode).catch(() => ({ text: "", reading: "" })),
+  const [translated, wikt, reading] = await Promise.all([
+    from === targetCode ? Promise.resolve("") : myMemory(w, from, targetCode).catch(() => ""),
     wiktionary(w, from).catch(() => ({ definition: "", example: "" })),
+    readingOf(w, from),
   ]);
-  const translated = g.text || (from === targetCode ? "" : await myMemory(w, from, targetCode).catch(() => ""));
-  const reading = from === "ja" ? await readingOf(w, from) : g.reading || (await readingOf(w, from));
 
   // A translation first. None (the word came back unchanged — a kanji word
   // that is the same in Chinese, say) → for Chinese readers the word itself

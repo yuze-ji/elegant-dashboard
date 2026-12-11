@@ -3,8 +3,9 @@
 An Obsidian dashboard: note-activity heatmap, focus timer, project board, task
 management, vault statistics and charts — in one view.
 
-No Dataview dependency, no CDN. All charts are drawn on a canvas, so the plugin
-works offline.
+No Dataview dependency, no CDN. All charts are drawn locally, so the dashboard
+works offline; only the two optional features listed under
+[Network use](#network-use) ever go online.
 
 
 
@@ -163,6 +164,13 @@ The dashboard has nine in-plugin pages — nothing opens a markdown tab.
   paragraph.
 - **Charts** — 12-month word trend and tag distribution, both with hover
   tooltips and highlight.
+- **Knowledge pulse** — a daily contribution score built from focus time,
+  finished tasks, created / edited notes, habit check-ins, vocabulary work and
+  memos, with 7 / 30 / 90 / 365-day ranges, a multi-metric heatmap and review
+  cards (active days, streaks, best day).
+- **Monthly report** — writes a summary note for the month into your report
+  folder.
+- **Quick memo** — a sidebar for short timestamped notes with tags.
 - **Focus history** — line chart with week / month / year ranges, plus totals,
   daily average, best day and current streak.
 
@@ -188,6 +196,21 @@ is; if the note has since been moved or deleted the icon turns red so the
 link can be fixed rather than silently lost. Links are stored as plain vault
 paths in `data.json`, not as wikilinks; the plugin listens for renames and
 moves (of notes and of the folders above them) and updates the paths itself.
+
+## Network use
+
+The plugin sends no telemetry and has no accounts or ads. It makes network
+requests only for these optional features, and only when you use them:
+
+- **Calendar subscription** — if you enter an `.ics` URL in settings, that URL
+  is fetched to show events in the agenda.
+- **Word lookup** (Language page) — when you look up a word, the word is sent to
+  [MyMemory](https://mymemory.translated.net/) (translation),
+  [Wiktionary](https://en.wiktionary.org/) (definition and example) and, for
+  Japanese, [Jisho](https://jisho.org/) (kana reading).
+
+Everything else — tasks, habits, focus logs, memos, statistics — stays in the
+plugin's local `data.json` and your vault.
 
 ## Data storage
 

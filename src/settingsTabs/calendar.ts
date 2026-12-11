@@ -27,8 +27,8 @@ export function renderCalendarSettings(tab: DashboardSettingTab, containerEl: HT
     .setName(cn ? "订阅地址" : "Subscription URL")
     .setDesc(
       cn
-        ? "https:// 或 webcal:// 地址（如 TUMonline 的日历导出链接）。启动时每天自动同步一次，也可以用命令“Sync calendar subscription”手动同步"
-        : "An https:// or webcal:// link (e.g. the TUMonline calendar export). Synced once a day at startup, or on demand via the “Sync calendar subscription” command"
+        ? "https:// 或 webcal:// 地址（如大学或 Google 日历的导出链接）。启动时每天自动同步一次，也可以用命令“Sync calendar subscription”手动同步"
+        : "An https:// or webcal:// link (e.g. a university or Google Calendar export). Synced once a day at startup, or on demand via the “Sync calendar subscription” command"
     )
     .addText((tx) => {
       tx.setPlaceholder("https://…/calendar.ics");

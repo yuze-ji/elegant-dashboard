@@ -144,13 +144,22 @@ export function iconize(root: Node) {
   });
 }
 
-/** Watches the whole document; returns the disconnect function. */
+/** True when a mutated node is, contains, or sits inside plugin UI. */
+function touchesScope(n: Node): boolean {
+  const el = n instanceof Element ? n : n.parentElement;
+  if (!el) return false;
+  return !!el.closest(SCOPE) || !!el.querySelector?.(SCOPE);
+}
+
+/** Watches for plugin UI being (re)drawn; returns the disconnect function.
+ *  Mutations outside the plugin's own containers are skipped cheaply. */
 export function startIconizer(): () => void {
   iconize(document.body);
   const mo = new MutationObserver((records) => {
     for (const r of records) {
-      if (r.type === "characterData") iconize(r.target);
-      else r.addedNodes.forEach((n) => iconize(n));
+      if (r.type === "characterData") {
+        if (touchesScope(r.target)) iconize(r.target);
+      } else r.addedNodes.forEach((n) => touchesScope(n) && iconize(n));
     }
   });
   mo.observe(document.body, { childList: true, subtree: true, characterData: true });

@@ -60,18 +60,6 @@ export default class DashboardPlugin extends Plugin {
         '<path d="M74 26A34 34 0 1 0 84 50"/><path d="M50 50h34"/></g>'
     );
 
-    // The official TUM wordmark (TUM_Web_Logo_blau, via Wikimedia Commons),
-    // its single path scaled from the source viewBox (-16.014 -31 408.16
-    // 212.467) into addIcon's 100×100 box and centred vertically; filled
-    // with currentColor so it follows the theme like every other icon.
-    addIcon(
-      "ed-tum",
-      '<g fill="currentColor" transform="translate(3.923 31.565) scale(0.245)">' +
-        '<path d="m 140.54052,-31 v 173.32822 h 44.72985 V -31 H 392.146 V 181.46685 H 353.00738 ' +
-        'V 8.138629 H 308.2775 V 181.46685 H 269.13887 V 8.138629 H 224.40902 V 181.46685 ' +
-        'H 101.4019 V 8.138629 H 62.26327 V 181.46685 H 23.12462 V 8.138629 H -16.014 V -31 Z"/></g>'
-    );
-
     this.data = new DataService(this.app, this.settings);
     this.focus = new FocusEngine(
       this.settings,
